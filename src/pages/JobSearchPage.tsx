@@ -109,10 +109,15 @@ const { jobs, totalJobs, currentPage, isLoading, error, updateSearch, nextPage, 
       if (isSaved) {
         await unsaveJob(jobId);
         setSavedJobIds(prev => prev.filter(id => id !== jobId));
+        console.log('Job unsaved:', jobId);
+        console.log('Updated saved job IDs:', savedJobIds.filter(id => id !== jobId));
       } else {
         await saveJob(jobId);
         setSavedJobIds(prev => [...prev, jobId]);
       }
+
+      // Reload page to get updated saved jobs
+      window.location.reload();
 
       // Update the jobs list immediately
       console.log('Updating jobs list with new saved state');

@@ -67,11 +67,11 @@ const JobCard: React.FC<JobCardProps> = ({ job, saved = false, onSave }) => {
                 {job.description}
               </p> */}
 
-              {job.salary && (
+              {/* {job.salary && (
                 <Badge variant="secondary" className="text-sm font-medium">
                   {job.salary.min} - {job.salary.max} {job.salary.currency}
                 </Badge>
-              )}
+              )} */}
             </div>
 
             {onSave && (

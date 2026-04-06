@@ -238,7 +238,7 @@ const HomePage: React.FC = () => {
               // <Card key={category.name} className="group overflow-hidden">
               <MagicCard>
                 <a
-                  href={`/jobs?category=${encodeURIComponent(category.name)}`}
+                  href={`/jobs?query=${encodeURIComponent(category.name)}`}
                   className="block p-6 transition-all duration-300 transform hover:scale-[1.02] hover:bg-primary/5"
                 >
                   <div className="flex flex-col items-center text-center">
