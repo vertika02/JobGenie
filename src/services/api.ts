@@ -1,7 +1,8 @@
 import axios from 'axios';
 
 // Base API URL - we'll keep it hardcoded for now, but in production it should be in .env
-const API_URL = 'http://localhost:5001/api';
+// const API_URL = 'http://localhost:5001/api';
+const API_URL = 'https://job-genie-beige.vercel.app/api';
 
 // Create an axios instance with default config
 const api = axios.create({
