@@ -14,10 +14,12 @@ const validate = validations => {
 
         // Format errors
         const formattedErrors = errors.array().reduce((acc, error) => {
-            if (!acc[error.param]) {
-                acc[error.param] = [];
+            // express-validator v7 uses `path`, older versions use `param`
+            const field = error.path || error.param || 'unknown';
+            if (!acc[field]) {
+                acc[field] = [];
             }
-            acc[error.param].push(error.msg);
+            acc[field].push(error.msg);
             return acc;
         }, {});
 

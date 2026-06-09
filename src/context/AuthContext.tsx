@@ -28,7 +28,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const token = localStorage.getItem('token');
       if (token) {
         const user = await authService.getUserProfile();
-        const savedJobs = await getSavedJobs();
+
+        // getSavedJobs is non-fatal — don't let it log the user out
+        let savedJobs: any[] = [];
+        try {
+          savedJobs = await getSavedJobs();
+        } catch (savedJobsError) {
+          console.warn('Could not fetch saved jobs:', savedJobsError);
+        }
 
         const updatedUser = { ...user, savedJobs };
 
@@ -64,18 +71,19 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       
       const { user, token } = await authService.login(email, password);
       
+      setUser(user);
       setAuthState({
         user,
         isAuthenticated: true,
         isLoading: false,
         error: null
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error('Login error:', error);
       setAuthState(prev => ({
         ...prev,
         isLoading: false,
-        error: 'Invalid email or password'
+        error: error?.response?.data?.message || 'Invalid email or password'
       }));
       throw error;
     }
@@ -92,18 +100,24 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         lastName
       });
       
+      setUser(user);
       setAuthState({
         user,
         isAuthenticated: true,
         isLoading: false,
         error: null
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error('Registration error:', error);
+      const serverMessage =
+        error?.response?.data?.message ||
+        (error?.response?.data?.errors
+          ? Object.values(error?.response?.data?.errors ?? {}).flat().join(', ')
+          : null);
       setAuthState(prev => ({
         ...prev,
         isLoading: false,
-        error: 'Registration failed. Please try again.'
+        error: serverMessage || 'Registration failed. Please try again.'
       }));
       throw error;
     }

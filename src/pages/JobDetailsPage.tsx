@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { ChevronLeft, MapPin, Clock, Briefcase, Building } from 'lucide-react';
 import Layout from '../components/layout/Layout';
 import JobDetails from '../components/jobs/JobDetails';
+import TailorResumePanel from '../components/jobs/TailorResumePanel';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import { useJobDetails } from '../hooks/useJobs';
@@ -91,6 +92,9 @@ const JobDetailsPage: React.FC = () => {
                 isSaved={isSaved}
                 onSaveJob={handleSaveJob}
               />
+              {!isLoading && job && (
+                <TailorResumePanel jobDescription={job.description} />
+              )}
             </div>
             
             {/* Sidebar */}

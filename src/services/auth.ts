@@ -60,7 +60,10 @@ export const getUserProfile = async (): Promise<User> => {
 export const updateUserProfile = async (userData: Partial<User>): Promise<User> => {
   try {
     const response = await api.put('/auth/profile', userData);
-    return response.data;
+    const { user, token } = response.data;
+    // Store refreshed token
+    if (token) localStorage.setItem('token', token);
+    return user;
   } catch (error) {
     console.error('Error updating user profile:', error);
     throw error;

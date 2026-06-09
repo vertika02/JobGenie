@@ -46,7 +46,8 @@ const register = async (req, res) => {
         });
 
         if (user) {
-            const sanitizedUser = sanitizeOutput(user.toObject(), [
+            const sanitizedUser = sanitizeOutput(user.toObject({ virtuals: true }), [
+                'id',
                 '_id',
                 'name',
                 'email',
@@ -54,7 +55,7 @@ const register = async (req, res) => {
             ]);
 
             res.status(201).json({
-                ...sanitizedUser,
+                user: sanitizedUser,
                 token: generateToken(user._id)
             });
         }
@@ -75,15 +76,17 @@ const login = async (req, res) => {
         const user = await User.findOne({ email });
         
         if (user && (await user.matchPassword(password))) {
-            const sanitizedUser = sanitizeOutput(user.toObject(), [
+            const sanitizedUser = sanitizeOutput(user.toObject({ virtuals: true }), [
+                'id',
                 '_id',
                 'name',
                 'email',
-                'profile'
+                'profile',
+                'preferences'
             ]);
 
             res.json({
-                ...sanitizedUser,
+                user: sanitizedUser,
                 token: generateToken(user._id)
             });
         } else {
@@ -106,7 +109,8 @@ const getProfile = async (req, res) => {
             .populate('experience');
 
         if (user) {
-            const sanitizedUser = sanitizeOutput(user.toObject(), [
+            const sanitizedUser = sanitizeOutput(user.toObject({ virtuals: true }), [
+                'id',
                 '_id',
                 'name',
                 'email',
@@ -157,7 +161,8 @@ const updateProfile = async (req, res) => {
 
             const updatedUser = await user.save();
             
-            const sanitizedUser = sanitizeOutput(updatedUser.toObject(), [
+            const sanitizedUser = sanitizeOutput(updatedUser.toObject({ virtuals: true }), [
+                'id',
                 '_id',
                 'name',
                 'email',
@@ -166,7 +171,7 @@ const updateProfile = async (req, res) => {
             ]);
 
             res.json({
-                ...sanitizedUser,
+                user: sanitizedUser,
                 token: generateToken(updatedUser._id)
             });
         } else {

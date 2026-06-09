@@ -29,16 +29,17 @@ const checkValidation = (req, res, next) => {
 
 // Routes that don't require authentication
 router.get('/', jobController.getJobs);
-router.get('/:id', jobController.getJobById);
+
+// Save/Unsave job routes (must be before /:id to avoid conflict)
+router.get('/saved/list', protect, jobController.getSavedJobs);
+router.post('/:id/save', protect, jobController.saveJob);
+router.delete('/:id/save', protect, jobController.unsaveJob);
 
 // Protected routes that require authentication
 router.post('/', protect, validateJob, checkValidation, jobController.createJob);
 router.put('/:id', protect, validateJob, checkValidation, jobController.updateJob);
 router.delete('/:id', protect, jobController.deleteJob);
 
-// Save/Unsave job routes
-router.post('/:id/save', protect, jobController.saveJob);
-router.delete('/:id/save', protect, jobController.unsaveJob);
-router.get('/saved/list', protect, jobController.getSavedJobs);
+router.get('/:id', jobController.getJobById);
 
 module.exports = router;

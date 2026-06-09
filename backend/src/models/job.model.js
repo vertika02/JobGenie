@@ -73,10 +73,19 @@ const jobSchema = new mongoose.Schema({
     required: true,
     default: 'Naukri'
   },
+  externalId: {
+    type: String,
+    sparse: true,
+    index: true
+  },
+  isAggregated: {
+    type: Boolean,
+    default: false
+  },
   postedBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true
+    required: false
   },
   createdAt: {
     type: Date,

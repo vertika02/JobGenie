@@ -58,3 +58,16 @@ export const unsaveJob = async (jobId: string): Promise<void> => {
     throw error;
   }
 };
+
+export const aggregateSearch = async (
+  query: string,
+  location = ''
+): Promise<{ jobs: any[]; sources: any; stats: any; cached: boolean }> => {
+  try {
+    const response = await api.post('/aggregate/search', { query, location });
+    return response.data;
+  } catch (error) {
+    console.error('Error running aggregate search:', error);
+    throw error;
+  }
+};

@@ -1,7 +1,68 @@
 const Resume = require("../models/resume.model");
 const path = require('path');
 const fs = require('fs').promises;
+const fssync = require('fs');
 const puppeteer = require('puppeteer');
+
+// Resolve Chrome / Chromium-based executable:
+// 1. Honour an explicit env-var override (CHROME_PATH).
+// 2. Try puppeteer's own cached binary (only works if the download completed).
+// 3. Scan the puppeteer cache directory for ANY available chrome build.
+// 4. Fall back to well-known Windows Chrome installation paths.
+// 5. Fall back to Microsoft Edge (pre-installed on every Windows 10/11 machine).
+// Returns undefined if nothing is found (puppeteer will then try its own resolution).
+function getChromePath() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+
+  // Try puppeteer cache (exact version match)
+  try {
+    const ep = puppeteer.executablePath();
+    if (ep && fssync.existsSync(ep)) return ep;
+  } catch (_) {}
+
+  // Scan the puppeteer cache directory for any chrome binary
+  try {
+    const cacheRoot = path.join(
+      process.env.USERPROFILE || process.env.HOME || '',
+      '.cache', 'puppeteer', 'chrome'
+    );
+    if (fssync.existsSync(cacheRoot)) {
+      const versions = fssync.readdirSync(cacheRoot).sort().reverse();
+      for (const ver of versions) {
+        const candidates = [
+          path.join(cacheRoot, ver, 'chrome-win64', 'chrome.exe'),
+          path.join(cacheRoot, ver, 'chrome-linux', 'chrome'),
+          path.join(cacheRoot, ver, 'chrome-mac', 'Chromium.app', 'Contents', 'MacOS', 'Chromium'),
+        ];
+        for (const c of candidates) {
+          if (fssync.existsSync(c)) return c;
+        }
+      }
+    }
+  } catch (_) {}
+
+  // Well-known Windows Chrome installation paths
+  const systemPaths = [
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    path.join(process.env.LOCALAPPDATA  || '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    path.join(process.env.PROGRAMFILES  || '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    // Microsoft Edge — always available on Windows 10/11
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    path.join(process.env.LOCALAPPDATA  || '', 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+    path.join(process.env.PROGRAMFILES  || '', 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+    // Chromium on Linux
+    '/usr/bin/chromium-browser',
+    '/usr/bin/chromium',
+    '/usr/bin/google-chrome',
+  ];
+  for (const p of systemPaths) {
+    if (p && fssync.existsSync(p)) return p;
+  }
+
+  return undefined;
+}
 
 const sampleResumeData = {
   user: null,
@@ -123,9 +184,22 @@ const generateLatexResume = async (req, res) => {
       const publicDir = path.join(__dirname, '../../public/resumes');
       await fs.mkdir(publicDir, { recursive: true });
       
-      const browser = await puppeteer.launch({
-        headless: 'new'
-      });
+      const chromePath = getChromePath();
+      console.log('Using Chrome executable:', chromePath || '(puppeteer default / channel lookup)');
+
+      const launchOptions = {
+        headless: true,
+        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+      };
+      // Only set executablePath when we actually found a binary — otherwise let
+      // puppeteer try its channel-based resolution (chrome / msedge / chromium).
+      if (chromePath) {
+        launchOptions.executablePath = chromePath;
+      } else {
+        launchOptions.channel = 'chrome';
+      }
+
+      const browser = await puppeteer.launch(launchOptions);
       const page = await browser.newPage();
 
       // Load template styles
@@ -188,6 +262,7 @@ const generateLatexResume = async (req, res) => {
       res.json({
         latexSource,
         pdfUrl: `/resumes/${resumeId}.pdf`,
+        fileName: `resume_${resumeId}.pdf`,
       });
     } catch (error) {
       console.error('PDF generation error:', error);

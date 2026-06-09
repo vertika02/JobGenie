@@ -2,12 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { Textarea } from '../ui/textarea';
 import { Separator } from '../ui/separator';
-import { Plus, Trash2, Download, FileText } from 'lucide-react';
+import { Plus, Trash2, Download, FileText, ScanSearch, CheckCircle, AlertCircle, X } from 'lucide-react';
 import { Resume, Education, WorkExperience, Skill, ResumeTemplate } from '@/types/resume';
 import resumeService, { TEMPLATE_PREVIEWS } from '@/services/resume';
 import { useAuth } from '@/context/AuthContext';
 import TemplateSelector from './TemplateSelector';
+import AtsScoreModal from './AtsScoreModal';
 
 interface ResumeBuilderProps {
   onSave?: () => void;
@@ -19,6 +21,14 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onSave }) => {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<ResumeTemplate>(ResumeTemplate.CLASSIC);
+  const [atsOpen, setAtsOpen] = useState(false);
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const showToast = (type: 'success' | 'error', message: string) => {
+    setToast({ type, message });
+    setTimeout(() => setToast(null), 4000);
+  };
 
   useEffect(() => {
     if (user) {
@@ -219,11 +229,15 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onSave }) => {
   const handleSave = async () => {
     if (!resume) return;
     try {
-      console.log(resume._id);
+      setSaving(true);
       await resumeService.updateResume(resume._id, resume);
       if (onSave) onSave();
+      showToast('success', 'Resume saved successfully!');
     } catch (error) {
       console.error('Failed to save resume:', error);
+      showToast('error', 'Failed to save resume. Please try again.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -231,28 +245,63 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onSave }) => {
     if (!resume) return;
     try {
       setGenerating(true);
-      console.log('Generating LaTeX resume for ID:', resume);
-      const { latexSource, pdfUrl } = await resumeService.generateLatexResume(resume._id, selectedTemplate);
-      console.log('LaTeX source:', latexSource);
-      console.log('PDF URL:', pdfUrl);
-      window.open(pdfUrl, '_blank');
+      const { pdfUrl } = await resumeService.generateLatexResume(resume._id, selectedTemplate);
+      // Fetch as blob to force download (avoids popup-blocker from async window.open)
+      const response = await fetch(pdfUrl);
+      if (!response.ok) throw new Error(`Download failed: ${response.statusText}`);
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = objectUrl;
+      anchor.download = `resume_${new Date().toISOString().slice(0, 10)}.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      URL.revokeObjectURL(objectUrl);
+      showToast('success', 'PDF downloaded successfully!');
     } catch (error) {
-      console.error('Failed to generate LaTeX resume:', error);
+      console.error('Failed to generate PDF:', error);
+      showToast('error', 'PDF generation failed. Please try again.');
     } finally {
       setGenerating(false);
     }
   };
 
   if (loading) {
-    return <div>Loading...</div>;
+    return (
+      <div className="flex items-center justify-center py-20">
+        <div className="flex flex-col items-center gap-3 text-muted-foreground">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          <span>Loading your resume...</span>
+        </div>
+      </div>
+    );
   }
 
   if (!resume) {
-    return <div>Failed to load resume</div>;
+    return (
+      <div className="flex items-center justify-center py-20 text-destructive">
+        Failed to load resume. Please refresh the page.
+      </div>
+    );
   }
 
   return (
     <div className="space-y-6">
+      {/* Toast notification */}
+      {toast && (
+        <div
+          className={`fixed top-4 right-4 z-50 flex items-center gap-3 rounded-xl px-4 py-3 shadow-lg text-white text-sm font-medium transition-all ${
+            toast.type === 'success' ? 'bg-green-600' : 'bg-red-600'
+          }`}
+        >
+          {toast.type === 'success' ? <CheckCircle size={16} /> : <AlertCircle size={16} />}
+          {toast.message}
+          <button onClick={() => setToast(null)} className="ml-2 opacity-75 hover:opacity-100">
+            <X size={14} />
+          </button>
+        </div>
+      )}
       {/* Basic Information */}
       <Card className="p-6">
         <h3 className="text-lg font-semibold mb-4">Basic Information</h3>
@@ -279,10 +328,12 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onSave }) => {
             onChange={(e) => handleBasicInfoChange('location', e.target.value)}
           />
           <div className="col-span-2">
-            <Input 
-              placeholder="Professional Summary"
+            <Textarea
+              placeholder="Professional Summary — briefly describe your background, strengths, and career goals"
               value={resume.content.basics.summary}
               onChange={(e) => handleBasicInfoChange('summary', e.target.value)}
+              rows={3}
+              className="resize-y"
             />
           </div>
         </div>
@@ -458,15 +509,36 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onSave }) => {
       </Card>
 
       {/* Actions */}
-      <div className="flex justify-end gap-4">
-        <Button onClick={handleSave}>
-          Save Changes
-        </Button>
-        <Button onClick={generateLatexResume} disabled={generating}>
-          <FileText className="h-4 w-4 mr-2" />
-          {generating ? 'Generating...' : 'Generate PDF'}
-        </Button>
-      </div>
+      <Card className="p-4">
+        <div className="flex flex-wrap justify-end gap-3">
+          {/* ATS Score — primary CTA */}
+          <button
+            id="ats-score-btn"
+            onClick={() => setAtsOpen(true)}
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm text-white transition-all duration-200"
+            style={{ background: 'linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%)', boxShadow: '0 4px 15px rgba(124,58,237,0.35)' }}
+          >
+            <ScanSearch size={16} />
+            🔍 Get ATS Score & Insights
+          </button>
+
+          <Button variant="outline" onClick={handleSave} disabled={saving}>
+            {saving ? 'Saving...' : 'Save Changes'}
+          </Button>
+
+          <Button onClick={generateLatexResume} disabled={generating}>
+            <Download className="h-4 w-4 mr-2" />
+            {generating ? 'Generating...' : 'Download PDF'}
+          </Button>
+        </div>
+      </Card>
+
+      {/* ATS Score Modal */}
+      <AtsScoreModal
+        open={atsOpen}
+        onOpenChange={setAtsOpen}
+        resume={resume}
+      />
     </div>
   );
 };

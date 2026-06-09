@@ -1,7 +1,7 @@
 import api from './api';
 import { Resume, ApplicationStatus, ResumeTemplate, TemplatePreview } from '@/types/resume';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 export const TEMPLATE_PREVIEWS: TemplatePreview[] = [
   {
@@ -105,7 +105,7 @@ const resumeService = {
     latexSource: string;
     pdfUrl: string;
   }> => {
-    const response = await api.post(`/resumes/${resumeId}/latex/`, { template });
+    const response = await api.post(`/resumes/${resumeId}/latex`, { template });
     // Modify the pdfUrl to use the backend URL
     const pdfUrl = `${API_BASE_URL}${response.data.pdfUrl}`;
     return {
